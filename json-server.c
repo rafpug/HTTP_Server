@@ -39,7 +39,7 @@ void cleanup() {
       if (cur->write_buf) {
          free(cur->write_buf);
       }
-      free(cur->fd);
+      close(cur->fd);
       void *prev = cur;
       cur = cur->next;
       free(prev);
@@ -53,6 +53,38 @@ void set_nonblocking(int fd) {
    fcntl(fd, F_SETFL, flags | O_NONBLOCK);
    return;
 }
+
+void close_client(struct client *curr) {
+   close(curr->fd);
+
+   if (read_buf) {
+      free(read_buf);
+   }
+
+   if (write_buf) {
+      free(write_buf);
+   }
+   
+   if (curr == head) {
+      head = curr->next;
+   }
+
+   if (curr->prev) {
+      curr->prev->next = curr->next;
+   }
+   if (curr->next) {
+      curr->next->prev = cur->prev;
+   }
+
+   free(curr);
+   return;
+}
+   
+
+void parse_client(struct client *curr) {
+   curr->state++;
+}
+
 
 void write_client(struct client *curr) {
    if (curr->written_bytes == curr->write_buf_size) {
@@ -85,6 +117,7 @@ void read_client(struct client *curr) {
       perror("Failed to read bytes");
    } else if (bytes_read == 0) {
       /* Finished reading */
+      parse_client(curr);
    } else {
       cur->read_bytes += bytes_read;
    }
@@ -115,6 +148,7 @@ void accept_client() {
    }
 
    set_nonblocking(new->fd);
+   client_cnt++;
 
    if (head == NULL) {
       head = new;
@@ -172,10 +206,12 @@ void event_loop() {
       if (cur->state == 1) {
          if (fds[i].revents & POLLIN) {
             /* Read is ready */
+            read_client(cur);
          }
       } else {
          if (fds[i].revents & POLLOUT) {
             /* Write is ready */
+            write_client(cur);
          }
       }
       cur = cur->next;
