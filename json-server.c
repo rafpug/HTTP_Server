@@ -8,6 +8,7 @@
 #include <poll.h>
 
 #define POLL_TIMEOUT -1
+#define READ_BUF_SIZE 64000
 
 int server = -1;
 
@@ -52,6 +53,35 @@ void set_nonblocking(int fd) {
 }
 
 void accept_client() {
+   struct client *new = calloc(1, sizeof(struct client));
+   if (new == NULL) {
+      return;
+   }
+
+   new->read_buf = calloc(READ_BUF_SIZE, 1);
+   new->fd = accept(server, NULL, NULL);
+   if (new->fd == -1) {
+      perror("Failed to accept new connection");
+      free(new->read_buf);
+      free(new);
+      return;
+   }
+
+   if (head == NULL) {
+      head = new;
+      return;
+   }
+
+   struct client *tail = head;
+   while(tail->next != NULL) {
+      tail = tail->next;
+   }
+
+   tail->next = new;
+   new->prev = tail;
+   return;
+}
+      
    
 
 void event_loop() {
