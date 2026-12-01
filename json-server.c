@@ -5,15 +5,58 @@
 #include <unistd.h>
 #include <stdlib.h>
 #include <signal.h>
+#include <poll.h>
 
 int server = -1;
 
+struct client {
+   char *read_buf;
+   char *write_buf;
+   int state;
+   int fd;
+   struct client *next;
+   struct client *prev;
+}
+
+struct client *head = NULL;
+int client_cnt = 0;
+
 void cleanup() {
    close(server);
+
+   struct client *cur = head;
+   while (cur != NULL) {
+      if (cur->read_buf) {
+         free(cur->read_buf);
+      }
+      if (cur->write_buf) {
+         free(cur->write_buf);
+      }
+      free(cur->fd);
+      void *prev = cur;
+      cur = cur->next;
+      free(prev);
+   }
    printf("Server exiting cleanly.\n");
    exit(0);
 }
 
+void event_loop() {
+   struct pollfd fds[client_cnt+1];
+
+   fds[0].fd = server;
+   fds[0].events = POLLIN;
+   
+   struct client *cur = head;
+   for (int i = 1; i < client_cnt+1; i++) {
+      if (cur == NULL) {
+         break;
+      }
+      fds[i].fd = cur->
+
+   
+   return;
+}
 
 int main(int argc, char *argv[]){
 
@@ -89,7 +132,7 @@ int main(int argc, char *argv[]){
    }
 
    while (1){
-      //nothing
+      event_loop();
    }
       
    close(server);
