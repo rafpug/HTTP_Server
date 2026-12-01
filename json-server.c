@@ -7,6 +7,8 @@
 #include <signal.h>
 #include <poll.h>
 
+#define POLL_TIMEOUT -1
+
 int server = -1;
 
 struct client {
@@ -49,6 +51,9 @@ void set_nonblocking(int fd) {
    return;
 }
 
+void accept_client() {
+   
+
 void event_loop() {
    struct pollfd fds[client_cnt+1];
 
@@ -72,9 +77,32 @@ void event_loop() {
 
       cur = cur->next;
    }
-   
-   
 
+   int res = poll(&fds, client_cnt+1, POLL_TIMEOUT);
+   if (res <= 0) {
+         return;
+   }
+
+   if (fds[0].revents & POLLIN) {
+      accept_client();
+   }
+
+   cur = head;
+   for (int i = 1; i < client_cnt+1; i++) {
+      if (cur == NULL) {
+         break;
+      }
+      if (cur->state == 1) {
+         if (fds[i].revents & POLLIN) {
+            /* Read is ready */
+         }
+      } else {
+         if (fds[i].revents & POLLOUT) {
+            /* Write is ready */
+         }
+      }
+      cur = cur->next;
+   }
    
    return;
 }
