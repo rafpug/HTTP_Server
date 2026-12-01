@@ -54,9 +54,43 @@ void set_nonblocking(int fd) {
    return;
 }
 
-void read_client(struct client *cur_client) {
+void write_client(struct client *curr) {
+   if (curr->written_bytes == curr->write_buf_size) {
+      /* Close client */
+   }
+
+   ssize_t bytes_written = send(curr->fd, curr->write_buf, curr->write_buf_size, 0);
    
-   
+   if (bytes_written == -1) {
+      perror("Failed to write bytes");
+   } else {
+      curr->written_bytes += bytes_written;
+   }
+   return;
+}
+
+void read_client(struct client *curr) {
+   if (curr->read_buf_size == curr->read_bytes) {
+      char *realloced = realloc(curr->read_buf, curr->read_buf_size*2);
+      if (realloced == NULL) {
+         return;
+      } else {
+         curr->read_buf = realloced;
+      }
+   }
+
+   ssize_t bytes_read = recv(curr->fd, curr->read_buf+curr->read_bytes, curr->read_buf_size-curr->read_bytes, 0);
+
+   if (bytes_read == -1) {
+      perror("Failed to read bytes");
+   } else if (bytes_read == 0) {
+      /* Finished reading */
+   } else {
+      cur->read_bytes += bytes_read;
+   }
+
+   return;
+}   
 
 void accept_client() {
    struct client *new = calloc(1, sizeof(struct client));
@@ -66,6 +100,12 @@ void accept_client() {
    
    new->state = 1;
    new->read_buf = calloc(READ_BUF_SIZE, 1);
+   if (new->read_buf == NULL) {
+      free(new);
+      return;
+   }
+   new->read_buf_size = READ_BUF_SIZE; 
+
    new->fd = accept(server, NULL, NULL);
    if (new->fd == -1) {
       perror("Failed to accept new connection");
@@ -73,6 +113,8 @@ void accept_client() {
       free(new);
       return;
    }
+
+   set_nonblocking(new->fd);
 
    if (head == NULL) {
       head = new;
