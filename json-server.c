@@ -11,7 +11,9 @@ int server = -1;
 
 struct client {
    char *read_buf;
+   size_t read_bytes;
    char *write_buf;
+   size_t written_bytes;
    int state;
    int fd;
    struct client *next;
@@ -41,6 +43,12 @@ void cleanup() {
    exit(0);
 }
 
+void set_nonblocking(int fd) {
+   int flags = fcntl(fd, F_GETFL);
+   fcntl(fd, F_SETFL, flags | O_NONBLOCK);
+   return;
+}
+
 void event_loop() {
    struct pollfd fds[client_cnt+1];
 
@@ -52,7 +60,20 @@ void event_loop() {
       if (cur == NULL) {
          break;
       }
-      fds[i].fd = cur->
+      fds[i].fd = cur->fd;
+      
+      if(cur->state == 1) {
+         /* Reading state */
+         fds[i].events = POLLIN;
+      } else {
+         /* Writing state */
+         fds[i].events = POLLOUT
+      }
+
+      cur = cur->next;
+   }
+   
+   
 
    
    return;
@@ -130,6 +151,8 @@ int main(int argc, char *argv[]){
       close(server);
       return 1;
    }
+   
+   set_nonblocking(server); 
 
    while (1){
       event_loop();
