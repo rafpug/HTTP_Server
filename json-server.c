@@ -14,8 +14,10 @@ int server = -1;
 
 struct client {
    char *read_buf;
+   size_t read_buf_size;
    size_t read_bytes;
    char *write_buf;
+   size_t write_buf_size;
    size_t written_bytes;
    int state;
    int fd;
@@ -52,12 +54,17 @@ void set_nonblocking(int fd) {
    return;
 }
 
+void read_client(struct client *cur_client) {
+   
+   
+
 void accept_client() {
    struct client *new = calloc(1, sizeof(struct client));
    if (new == NULL) {
       return;
    }
-
+   
+   new->state = 1;
    new->read_buf = calloc(READ_BUF_SIZE, 1);
    new->fd = accept(server, NULL, NULL);
    if (new->fd == -1) {
@@ -81,9 +88,7 @@ void accept_client() {
    new->prev = tail;
    return;
 }
-      
-   
-
+         
 void event_loop() {
    struct pollfd fds[client_cnt+1];
 
