@@ -6,10 +6,17 @@
 #include <stdlib.h>
 #include <signal.h>
 #include <poll.h>
+#include <string.h>
 
 #define POLL_TIMEOUT -1
 #define READ_BUF_SIZE 64000
 
+#define HTTP_HEADER "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n\r\n"
+#define IMPLEMENTED "[\r\n{ \"feature\": \"about\", \"URL\": \"/json/about.json\"},{ \"feature\": \"quit\", \"URL\": \"/json/quit\"}]\r\n"
+
+#define ABOUT "{\r\n \"author\": \"Rafael Salcedo\", \"email\": \"salcedop@calpoly.edu\", \"major\": \"CSC\"}\r\n"
+
+#define QUIT "{\r\n\"result\": \"success\"\r\n"
 int server = -1;
 
 struct client {
@@ -79,19 +86,63 @@ void close_client(struct client *curr) {
    free(curr);
    return;
 }
+
+void fill_response(struct client *curr, static char *resp) {
    
+   curr->write_buf_size = sizeof(HTTP_HEADER) + sizeof(resp);
+   curr->write_buf = malloc(curr->write_buf_size);
+   if (curr->write_buf == NULL) { 
+      return;
+   }
+   curr->state++;
+
+   memcpy(curr->write_buf, HTTP_HEADER, sizeof(HTTP_HEADER));
+   memcpy(curr->write_buf+sizeof(HTTP_HEADER), resp, sizeof(resp));
+   write_client(curr);
+}
 
 void parse_client(struct client *curr) {
-   curr->state++;
+
+   char *method = strtok(curr->read_buf, " ");
+
+   if (strcmp(method, "GET")) {
+      /* Unknown method */
+      close_client(curr);
+      return;
+   }
+
+   char *url = strtok(NULL, " ");
+   char *http = strtok(NULL, "\r\n");
+
+   if (strcmp(http, "HTTP1.1")) {
+      /* Unknown protocol */
+      close_client(curr);
+      return;
+   }
+
+   if (!strcmp(url, "/json/about.json")) {
+      fill_response(curr, ABOUT);   
+   } else if (!strcmp(url, "/json/quit")) {
+      fill_response(curr, QUIT);
+   } else if (!strcmp(url, "/json/implemented.json")) {
+      fill_response(curr, IMPLEMENTED);
+   } else {
+      close_client(curr);
+      /* Unimplemented url */
+   }
+   return;
+}
+   
 }
 
 
 void write_client(struct client *curr) {
    if (curr->written_bytes == curr->write_buf_size) {
       /* Close client */
+      close_client(curr);
    }
 
-   ssize_t bytes_written = send(curr->fd, curr->write_buf, curr->write_buf_size, 0);
+   ssize_t bytes_written = send(curr->fd, curr->write_buf+curr->written_bytes, curr->write_buf_size-curr->written_bytes, 0);
    
    if (bytes_written == -1) {
       perror("Failed to write bytes");
