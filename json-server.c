@@ -32,6 +32,7 @@ struct client {
    size_t written_bytes;
    int state;
    int fd;
+   int reading_headers;
    struct client *next;
    struct client *prev;
 };
@@ -186,12 +187,23 @@ void read_client(struct client *curr) {
    } else {
       curr->read_bytes += bytes_read;
       
-      if (curr->read_bytes >= 4) {
+      if (curr->read_bytes >= 10) {
          size_t offset = curr->read_bytes-4;
          if (strncmp(curr->read_buf+offset, "\r\n\r\n", 4) == 0) {
             /* Request is finished */
             parse_client(curr);
+            return;
          }
+
+         if (strncmp(curr->read_buf+offset+2, "\r\n", 2) == 0) {
+            char *first_line = strtok(curr->read_buf, "\r\n");
+            char *http = strstr(first_line, "HTTP/1.1");
+            if (http == NULL) {
+               /* Simplified request finished */
+               parse_client(curr);
+               return;
+            }
+         } 
       }
    }
 
