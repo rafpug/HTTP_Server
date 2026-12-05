@@ -268,17 +268,15 @@ void event_loop() {
          break;
       }
       
-      struct client *next = cur;
+      struct client *next = cur->next;
       if (cur->state == 1) {
          if (fds[i].revents & POLLIN) {
             /* Read is ready */
-            next = cur->next;
             read_client(cur);
          }
       } else {
          if (fds[i].revents & POLLOUT) {
             /* Write is ready */
-            next = cur->next;
             write_client(cur);
          }
       }
