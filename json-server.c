@@ -8,6 +8,7 @@
 #include <poll.h>
 #include <string.h>
 #include <fcntl.h>
+#include "smartalloc.h"
 
 #define POLL_TIMEOUT -1
 #define READ_BUF_SIZE 64000
@@ -143,6 +144,7 @@ void parse_client(struct client *curr) {
       fill_response(curr, ABOUT);   
    } else if (!strcmp(url, "/json/quit")) {
       fill_response(curr, QUIT);
+      cleanup();
    } else if (!strcmp(url, "/json/implemented.json")) {
       fill_response(curr, IMPLEMENTED);
    } else {
