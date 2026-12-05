@@ -7,6 +7,7 @@
 #include <signal.h>
 #include <poll.h>
 #include <string.h>
+#include <fcntl.h>
 
 #define POLL_TIMEOUT -1
 #define READ_BUF_SIZE 64000
@@ -30,7 +31,7 @@ struct client {
    int fd;
    struct client *next;
    struct client *prev;
-}
+};
 
 struct client *head = NULL;
 int client_cnt = 0;
@@ -64,12 +65,12 @@ void set_nonblocking(int fd) {
 void close_client(struct client *curr) {
    close(curr->fd);
 
-   if (read_buf) {
-      free(read_buf);
+   if (curr->read_buf) {
+      free(curr->read_buf);
    }
 
-   if (write_buf) {
-      free(write_buf);
+   if (curr->write_buf) {
+      free(curr->write_buf);
    }
    
    if (curr == head) {
@@ -80,24 +81,40 @@ void close_client(struct client *curr) {
       curr->prev->next = curr->next;
    }
    if (curr->next) {
-      curr->next->prev = cur->prev;
+      curr->next->prev = curr->prev;
    }
 
    free(curr);
    return;
 }
 
-void fill_response(struct client *curr, static char *resp) {
+void write_client(struct client *curr) {
+   if (curr->written_bytes == curr->write_buf_size) {
+      /* Close client */
+      close_client(curr);
+   }
+
+   ssize_t bytes_written = send(curr->fd, curr->write_buf+curr->written_bytes, curr->write_buf_size-curr->written_bytes, 0);
+
+   if (bytes_written == -1) {
+      perror("Failed to write bytes");
+   } else {
+      curr->written_bytes += bytes_written;
+   }
+   return;
+}
+
+void fill_response(struct client *curr, const char *resp) {
    
-   curr->write_buf_size = sizeof(HTTP_HEADER) + sizeof(resp);
+   curr->write_buf_size = strlen(HTTP_HEADER) + strlen(resp);
    curr->write_buf = malloc(curr->write_buf_size);
    if (curr->write_buf == NULL) { 
       return;
    }
    curr->state++;
 
-   memcpy(curr->write_buf, HTTP_HEADER, sizeof(HTTP_HEADER));
-   memcpy(curr->write_buf+sizeof(HTTP_HEADER), resp, sizeof(resp));
+   memcpy(curr->write_buf, HTTP_HEADER, strlen(HTTP_HEADER));
+   memcpy(curr->write_buf+strlen(HTTP_HEADER), resp, strlen(resp));
    write_client(curr);
 }
 
@@ -133,24 +150,8 @@ void parse_client(struct client *curr) {
    return;
 }
    
-}
 
 
-void write_client(struct client *curr) {
-   if (curr->written_bytes == curr->write_buf_size) {
-      /* Close client */
-      close_client(curr);
-   }
-
-   ssize_t bytes_written = send(curr->fd, curr->write_buf+curr->written_bytes, curr->write_buf_size-curr->written_bytes, 0);
-   
-   if (bytes_written == -1) {
-      perror("Failed to write bytes");
-   } else {
-      curr->written_bytes += bytes_written;
-   }
-   return;
-}
 
 void read_client(struct client *curr) {
    if (curr->read_buf_size == curr->read_bytes) {
@@ -170,7 +171,7 @@ void read_client(struct client *curr) {
       /* Finished reading */
       parse_client(curr);
    } else {
-      cur->read_bytes += bytes_read;
+      curr->read_bytes += bytes_read;
    }
 
    return;
@@ -234,13 +235,13 @@ void event_loop() {
          fds[i].events = POLLIN;
       } else {
          /* Writing state */
-         fds[i].events = POLLOUT
+         fds[i].events = POLLOUT;
       }
 
       cur = cur->next;
    }
 
-   int res = poll(&fds, client_cnt+1, POLL_TIMEOUT);
+   int res = poll(fds, client_cnt+1, POLL_TIMEOUT);
    if (res <= 0) {
          return;
    }

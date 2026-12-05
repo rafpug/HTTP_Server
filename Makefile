@@ -27,7 +27,7 @@ json-server-$(EXEC_SUFFIX): json-server.c
 	$(CC) $(CFLAGS) $(OSINC) $(OSLIB) $(OSDEF) -o $@ json-server.c smartalloc.c
 
 handin: README
-	~bellardo/bin/rcvhandin bellardo fp README smartalloc.c smartalloc.h json-server.c json-server.h Makefile
+	~bellardo/bin/rcvhandin bellardo fp README smartalloc.c smartalloc.h json-server.c Makefile
 
 clean:
 	rm -rf json-server-* json-server-*.dSYM
