@@ -18,7 +18,7 @@
 
 #define ABOUT "{\r\n \"author\": \"Rafael Salcedo\", \"email\": \"salcedop@calpoly.edu\", \"major\": \"CSC\"}\r\n"
 
-#define QUIT "{\r\n\"result\": \"success\"\r\n"
+#define QUIT "{\r\n\"result\": \"success\"}\r\n"
 int server = -1;
 
 struct client {
