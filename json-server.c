@@ -316,7 +316,7 @@ int main(int argc, char *argv[]){
       char ipv4_converted[256];
       
       ret = inet_pton(AF_INET6,argv[1],&inputted_addrv6);
-      int ret2 = snprintf(ipv4_converted, sizeof(ipv4_converted), "::fff:%s", argv[1]);
+      int ret2 = snprintf(ipv4_converted, sizeof(ipv4_converted), "::ffff:%s", argv[1]);
       int ret3;
       
       if (ret2 >= sizeof(ipv4_converted)) {
