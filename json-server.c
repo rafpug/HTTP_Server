@@ -1,3 +1,4 @@
+#include "smartalloc.h"
 #include <stdio.h>
 #include <sys/socket.h>
 #include <netinet/in.h>
@@ -8,7 +9,6 @@
 #include <poll.h>
 #include <string.h>
 #include <fcntl.h>
-#include "smartalloc.h"
 
 #define POLL_TIMEOUT -1
 #define READ_BUF_SIZE 64000
