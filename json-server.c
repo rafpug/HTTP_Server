@@ -13,7 +13,9 @@
 #define POLL_TIMEOUT -1
 #define READ_BUF_SIZE 64000
 
-#define HTTP_HEADER "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n\r\n"
+#define HTTP1_1_HEADER "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n\r\n"
+
+#define HTTP1_0_HEADER "HTTP/1.0 200 OK\r\nContent-Type: application/json\r\n\r\n"
 #define IMPLEMENTED "[\r\n{ \"feature\": \"about\", \"URL\": \"/json/about.json\"},{ \"feature\": \"quit\", \"URL\": \"/json/quit\"}]\r\n"
 
 #define ABOUT "{\r\n \"author\": \"Rafael Salcedo\", \"email\": \"salcedop@calpoly.edu\", \"major\": \"CSC\"}\r\n"
@@ -107,17 +109,17 @@ void write_client(struct client *curr) {
    return;
 }
 
-void fill_response(struct client *curr, const char *resp) {
+void fill_response(struct client *curr, const char *header ,const char *resp) {
    
-   curr->write_buf_size = strlen(HTTP_HEADER) + strlen(resp);
+   curr->write_buf_size = strlen(header) + strlen(resp);
    curr->write_buf = malloc(curr->write_buf_size);
    if (curr->write_buf == NULL) { 
       return;
    }
    curr->state++;
 
-   memcpy(curr->write_buf, HTTP_HEADER, strlen(HTTP_HEADER));
-   memcpy(curr->write_buf+strlen(HTTP_HEADER), resp, strlen(resp));
+   memcpy(curr->write_buf, header, strlen(header));
+   memcpy(curr->write_buf+strlen(header), resp, strlen(resp));
    write_client(curr);
 }
 
@@ -133,20 +135,27 @@ void parse_client(struct client *curr) {
 
    char *url = strtok(NULL, " ");
    char *http = strtok(NULL, "\r\n");
-
-   if (strcmp(http, "HTTP/1.1")) {
+   
+   const char *http_header = NULL;
+   if (http == NULL) {
+      http_header = HTTP1_0_HEADER;
+   } else if (strcmp(http, "HTTP/1.0") == 0) {
+      http_header = HTTP1_0_HEADER;
+   } else if (strcmp(http, "HTTP/1.1") == 0) {
+      http_header = HTTP1_1_HEADER;
+   } else {
       /* Unknown protocol */
       close_client(curr);
       return;
    }
 
    if (!strcmp(url, "/json/about.json")) {
-      fill_response(curr, ABOUT);   
+      fill_response(curr, http_header, ABOUT);   
    } else if (!strcmp(url, "/json/quit")) {
-      fill_response(curr, QUIT);
+      fill_response(curr, http_header, QUIT);
       cleanup();
    } else if (!strcmp(url, "/json/implemented.json")) {
-      fill_response(curr, IMPLEMENTED);
+      fill_response(curr, http_header, IMPLEMENTED);
    } else {
       close_client(curr);
       /* Unimplemented url */
