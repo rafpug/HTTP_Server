@@ -85,6 +85,7 @@ void close_client(struct client *curr) {
    }
 
    free(curr);
+   client_cnt--;
    return;
 }
 
@@ -92,6 +93,7 @@ void write_client(struct client *curr) {
    if (curr->written_bytes == curr->write_buf_size) {
       /* Close client */
       close_client(curr);
+      return;
    }
 
    ssize_t bytes_written = send(curr->fd, curr->write_buf+curr->written_bytes, curr->write_buf_size-curr->written_bytes, 0);
@@ -131,7 +133,7 @@ void parse_client(struct client *curr) {
    char *url = strtok(NULL, " ");
    char *http = strtok(NULL, "\r\n");
 
-   if (strcmp(http, "HTTP1.1")) {
+   if (strcmp(http, "HTTP/1.1")) {
       /* Unknown protocol */
       close_client(curr);
       return;
@@ -172,6 +174,14 @@ void read_client(struct client *curr) {
       parse_client(curr);
    } else {
       curr->read_bytes += bytes_read;
+      
+      if (curr->read_bytes >= 4) {
+         size_t offset = curr->read_bytes-4;
+         if (strncmp(curr->read_buf+offset, "\r\n\r\n", 4) == 0) {
+            /* Request is finished */
+            parse_client(curr);
+         }
+      }
    }
 
    return;
@@ -241,6 +251,8 @@ void event_loop() {
       cur = cur->next;
    }
 
+   int cur_client_cnt = client_cnt;
+
    int res = poll(fds, client_cnt+1, POLL_TIMEOUT);
    if (res <= 0) {
          return;
@@ -251,22 +263,26 @@ void event_loop() {
    }
 
    cur = head;
-   for (int i = 1; i < client_cnt+1; i++) {
+   for (int i = 1; i < cur_client_cnt+1; i++) {
       if (cur == NULL) {
          break;
       }
+      
+      struct client *next = cur;
       if (cur->state == 1) {
          if (fds[i].revents & POLLIN) {
             /* Read is ready */
+            next = cur->next;
             read_client(cur);
          }
       } else {
          if (fds[i].revents & POLLOUT) {
             /* Write is ready */
+            next = cur->next;
             write_client(cur);
          }
       }
-      cur = cur->next;
+      cur = next;
    }
    
    return;
