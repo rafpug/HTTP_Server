@@ -57,6 +57,7 @@ void cleanup() {
       free(prev);
    }
    printf("Server exiting cleanly.\n");
+   fflush(stdout);
    exit(0);
 }
 
@@ -374,7 +375,9 @@ int main(int argc, char *argv[]){
    }
 
    printf("HTTP server is using TCP port %u\nHTTPS server is using TCP port -1\n", ntohs(binded_addr.sin6_port)); 
-   
+  
+   fflush(stdout);
+ 
    ret = listen(server, SOMAXCONN);
    if (ret < 0) {
       perror("listen failed");
