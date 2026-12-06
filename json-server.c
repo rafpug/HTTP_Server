@@ -18,9 +18,9 @@
 #define HTTP1_0_HEADER "HTTP/1.0 200 OK\r\nContent-Type: application/json\r\n\r\n"
 #define IMPLEMENTED "[\r\n{ \"feature\": \"about\", \"URL\": \"/json/about.json\"},{ \"feature\": \"quit\", \"URL\": \"/json/quit\"}]\r\n"
 
-#define ABOUT "{\r\n \"author\": \"Rafael Salcedo\", \"email\": \"salcedop@calpoly.edu\", \"major\": \"CSC\"}\r\n"
+#define ABOUT "{\r\n  \"author\": \"Rafael Salcedo\",  \"email\": \"salcedop@calpoly.edu\",  \"major\": \"CSC\"}\r\n"
 
-#define QUIT "{\r\n\"result\": \"success\"}\r\n"
+#define QUIT "{\r\n  \"result\": \"success\"}\r\n"
 int server = -1;
 
 struct client {
