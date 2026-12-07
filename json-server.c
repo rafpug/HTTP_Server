@@ -33,6 +33,7 @@ struct client {
    int state;
    int fd;
    int reading_headers;
+   int quit;
    struct client *next;
    struct client *prev;
 };
@@ -96,6 +97,11 @@ void close_client(struct client *curr) {
 
 void write_client(struct client *curr) {
    if (curr->written_bytes == curr->write_buf_size) {
+      if (curr->quit) {
+         /* Quit cmd wants to close server */
+         cleanup();
+         return;
+      }
       /* Close client */
       close_client(curr);
       return;
@@ -154,8 +160,8 @@ void parse_client(struct client *curr) {
    if (!strcmp(url, "/json/about.json")) {
       fill_response(curr, http_header, ABOUT);   
    } else if (!strcmp(url, "/json/quit")) {
+      curr->quit = 1;
       fill_response(curr, http_header, QUIT);
-      cleanup();
    } else if (!strcmp(url, "/json/implemented.json")) {
       fill_response(curr, http_header, IMPLEMENTED);
    } else {
