@@ -9,6 +9,7 @@
 #include <poll.h>
 #include <string.h>
 #include <fcntl.h>
+#include <errno.h>
 
 #define POLL_TIMEOUT -1
 #define READ_BUF_SIZE 64000
@@ -110,7 +111,11 @@ void write_client(struct client *curr) {
    ssize_t bytes_written = send(curr->fd, curr->write_buf+curr->written_bytes, curr->write_buf_size-curr->written_bytes, 0);
 
    if (bytes_written == -1) {
-      perror("Failed to write bytes");
+      if (errno != EAGAIN && errno != EWOULDBLOCK) {
+         perror("Failed to write bytes");
+         close_client(curr);
+      }
+      return;
    } else {
       curr->written_bytes += bytes_written;
    }
@@ -181,13 +186,18 @@ void read_client(struct client *curr) {
          return;
       } else {
          curr->read_buf = realloced;
+         curr->read_buf_size = curr->read_buf_size*2;
       }
    }
 
    ssize_t bytes_read = recv(curr->fd, curr->read_buf+curr->read_bytes, curr->read_buf_size-curr->read_bytes, 0);
 
    if (bytes_read == -1) {
-      perror("Failed to read bytes");
+      if (errno != EAGAIN && errno != EWOULDBLOCK) {
+         perror("Failed to read bytes");
+         close_client(curr);
+      }
+      return;
    } else if (bytes_read == 0) {
       /* Finished reading */
       parse_client(curr);
