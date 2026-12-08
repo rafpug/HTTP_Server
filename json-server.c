@@ -204,10 +204,21 @@ void read_client(struct client *curr) {
    } else {
       curr->read_bytes += bytes_read;
       
+      char temp[curr->read_buf_size+1];
+      memcpy(temp, curr->read_buf, curr->read_buf_size);
+      
+      temp[curr->read_buf_size] = '\0';
+
+      char *terminated = strstr(temp, "\r\n\r\n");
+
+      if (terminated != NULL) {
+         parse_client(curr);
+      }
+
+      /*
       if (curr->read_bytes >= 10) {
          size_t offset = curr->read_bytes-4;
          if (strncmp(curr->read_buf+offset, "\r\n\r\n", 4) == 0) {
-            /* Request is finished */
             parse_client(curr);
             return;
          }
@@ -216,12 +227,12 @@ void read_client(struct client *curr) {
             char *first_line = strtok(curr->read_buf, "\r\n");
             char *http = strstr(first_line, "HTTP/1.1");
             if (http == NULL) {
-               /* Simplified request finished */
                parse_client(curr);
                return;
             }
          } 
-      }
+      }*/
+      
    }
 
    return;
