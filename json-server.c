@@ -155,6 +155,7 @@ void parse_client(struct client *curr) {
 
    if (method == NULL) {
       close_client(curr);
+      return;
    }
 
    if (strcmp(method, "GET")) {
@@ -166,6 +167,7 @@ void parse_client(struct client *curr) {
    char *url = strtok(NULL, " ");
    if (url == NULL) {
       close_client(curr);
+      return;
    }
 
    char *http = strtok(NULL, "\r\n");   
