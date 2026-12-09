@@ -24,6 +24,8 @@
 #define QUIT "{\n  \"result\": \"success\"\n}\n"
 int server = -1;
 
+int pending_exit = 0;
+
 struct client {
    char *read_buf;
    size_t read_buf_size;
@@ -67,6 +69,10 @@ void cleanup() {
    printf("Server exiting cleanly.\n");
    fflush(stdout);
    exit(0);
+}
+
+void handle_interrupt() {
+   pending_exit = 1;
 }
 
 void set_nonblocking(int fd) {
@@ -144,7 +150,12 @@ void fill_response(struct client *curr, const char *header ,const char *resp) {
 
 void parse_client(struct client *curr) {
 
+   curr->read_buf[curr->read_bytes] = '\0';
    char *method = strtok(curr->read_buf, " ");
+
+   if (method == NULL) {
+      close_client(curr);
+   }
 
    if (strcmp(method, "GET")) {
       /* Unknown method */
@@ -153,8 +164,12 @@ void parse_client(struct client *curr) {
    }
 
    char *url = strtok(NULL, " ");
-   char *http = strtok(NULL, "\r\n");
-   
+   if (url == NULL) {
+      close_client(curr);
+   }
+
+   char *http = strtok(NULL, "\r\n");   
+
    const char *http_header = NULL;
    if (http == NULL) {
       http_header = HTTP1_0_HEADER;
@@ -193,7 +208,7 @@ void read_client(struct client *curr) {
       } else {
          curr->read_buf = realloced;
          curr->read_buf_size = curr->read_buf_size*2;
-         curr->read_buf[curr->read_buf_size+1] = '\0';
+         curr->read_buf[curr->read_buf_size] = '\0';
       }
    }
 
@@ -207,10 +222,12 @@ void read_client(struct client *curr) {
       return;
    } else if (bytes_read == 0) {
       /* Client closed */
+      close_client(curr);
       return;
    } else {
       curr->read_bytes += bytes_read;
       
+      curr->read_buf[curr->read_bytes] = '\0';
       char *terminated = strstr(curr->read_buf, "\r\n\r\n");
 
       if (terminated != NULL) {
@@ -252,7 +269,7 @@ void accept_client() {
       free(new);
       return;
    }
-   new->read_buf[READ_BUF_SIZE+1] = '\0';
+   new->read_buf[READ_BUF_SIZE] = '\0';
    
    new->read_buf_size = READ_BUF_SIZE; 
 
@@ -353,7 +370,7 @@ void event_loop() {
 int main(int argc, char *argv[]){
 
    struct sigaction sa = {0};
-   sa.sa_handler = cleanup;
+   sa.sa_handler = handle_interrupt;
    sigaction(SIGINT, &sa, NULL);
 
    struct sigaction sa_sigpipe;
@@ -437,10 +454,12 @@ int main(int argc, char *argv[]){
    fflush(stdout);
 
    while (1){
+      if (pending_exit) {
+         break;
+      }
       event_loop();
    }
-      
-   close(server);
-   printf("test");
+   
+   cleanup();   
    return 0;
 }
