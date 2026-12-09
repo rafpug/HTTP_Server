@@ -41,6 +41,7 @@ struct client {
 
 struct client *head = NULL;
 int client_cnt = 0;
+struct pollfd *fds = NULL;
 
 void cleanup() {
    close(server);
@@ -58,6 +59,11 @@ void cleanup() {
       cur = cur->next;
       free(prev);
    }
+
+   if (fds != NULL) {
+      free(fds);
+   }
+   
    printf("Server exiting cleanly.\n");
    fflush(stdout);
    exit(0);
@@ -181,12 +187,13 @@ void parse_client(struct client *curr) {
 
 void read_client(struct client *curr) {
    if (curr->read_buf_size == curr->read_bytes) {
-      char *realloced = realloc(curr->read_buf, curr->read_buf_size*2);
+      char *realloced = realloc(curr->read_buf, curr->read_buf_size*2+1);
       if (realloced == NULL) {
          return;
       } else {
          curr->read_buf = realloced;
          curr->read_buf_size = curr->read_buf_size*2;
+         curr->read_buf[curr->read_buf_size+1] = '\0';
       }
    }
 
@@ -199,17 +206,12 @@ void read_client(struct client *curr) {
       }
       return;
    } else if (bytes_read == 0) {
-      /* Finished reading */
-      parse_client(curr);
+      /* Client closed */
+      return;
    } else {
       curr->read_bytes += bytes_read;
       
-      char temp[curr->read_buf_size+1];
-      memcpy(temp, curr->read_buf, curr->read_buf_size);
-      
-      temp[curr->read_buf_size] = '\0';
-
-      char *terminated = strstr(temp, "\r\n\r\n");
+      char *terminated = strstr(curr->read_buf, "\r\n\r\n");
 
       if (terminated != NULL) {
          parse_client(curr);
@@ -245,11 +247,13 @@ void accept_client() {
    }
    
    new->state = 1;
-   new->read_buf = calloc(READ_BUF_SIZE, 1);
+   new->read_buf = calloc(READ_BUF_SIZE+1, 1);
    if (new->read_buf == NULL) {
       free(new);
       return;
    }
+   new->read_buf[READ_BUF_SIZE+1] = '\0';
+   
    new->read_buf_size = READ_BUF_SIZE; 
 
    new->fd = accept(server, NULL, NULL);
@@ -279,7 +283,14 @@ void accept_client() {
 }
          
 void event_loop() {
-   struct pollfd fds[client_cnt+1];
+   if (fds != NULL) {
+      free(fds);
+   }
+   fds = calloc(sizeof(struct pollfd), client_cnt+1);
+   if (fds == NULL) {
+      perror("failed allocing fds");
+      return;
+   }
 
    fds[0].fd = server;
    fds[0].events = POLLIN;
@@ -334,6 +345,8 @@ void event_loop() {
       cur = next;
    }
    
+   free(fds);
+   fds = NULL;
    return;
 }
 
@@ -419,6 +432,9 @@ int main(int argc, char *argv[]){
    }
    
    set_nonblocking(server); 
+
+   printf("HTTP server is using TCP port %u\nHTTPS server is using TCP port -1\n", ntohs(binded_addr.sin6_port));
+   fflush(stdout);
 
    while (1){
       event_loop();
