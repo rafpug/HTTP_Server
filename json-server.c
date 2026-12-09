@@ -343,6 +343,12 @@ int main(int argc, char *argv[]){
    sa.sa_handler = cleanup;
    sigaction(SIGINT, &sa, NULL);
 
+   struct sigaction sa_sigpipe;
+   sa_sigpipe.sa_handler = SIG_IGN;
+   sigemptyset(&sa_sigpipe.sa_mask);
+   sa_sigpipe.sa_flags = 0;
+   sigaction(SIGPIPE, &sa_sigpipe, NULL);
+
    server = socket(AF_INET6, SOCK_STREAM, 0);
    if (server < 0) {
       perror("Error in creating socket");
